@@ -164,7 +164,7 @@ EmbedPilot 需要支持多轮任务决策、工具调用、状态管理、异常
 
 \- ADR-0001：总体架构模式
 
-\- ADR-0003：LLM Provider
+- [ADR-0003：LLM Provider](0003-llm-provider.md)
 
 \- ADR-0007：Hybrid Retrieval
 

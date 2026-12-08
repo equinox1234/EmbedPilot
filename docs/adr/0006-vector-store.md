@@ -52,7 +52,7 @@ EmbedPilot RAG Engine 需要支持文档 Chunk 的向量存储、相似度计算
 
 \- V0.1 优先采用 FAISS IndexFlatIP 作为向量索引候选默认实现。
 
-\- 保留 Python 原生余弦相似度算法作为基础正确性参考。
+\- 保留 Python 原生余弦相似度算法作为基础正确性参考。V0.1 的精确检索行为见 [ADR-0016](0016-document-retrieval-baseline.md)。
 
 \- 保留 NumPy 精确检索实现作为对照基线。
 
@@ -147,6 +147,17 @@ EmbedPilot RAG Engine 需要支持文档 Chunk 的向量存储、相似度计算
 \- 后续 ANN 实验通过精确检索结果计算 ANN Recall@K。
 
 
+
+### 双平台离线最小实验
+
+Windows x64 和 Ubuntu 26.04 LTS（WSL2）均使用 Python 3.13.1、faiss-cpu 1.11.0 和 NumPy 2.2.6。对 float32 文档向量和查询向量做 L2 归一化后，用 IndexFlatIP 分别验证两种入库顺序。
+
+| 平台 | 查询分数 | 改变入库顺序后的观察 | 应用同分规则后的结果 |
+|---|---|---|---|
+| [Windows x64](../reviews/evidence/faiss-windows-smoke.txt) | A=0.60，B=0.60，C=0.00 | 原始结果分别为 A、B、C 和 B、A、C | 两次 Top-1 均为 A |
+| [Ubuntu x64（WSL2）](../reviews/evidence/faiss-ubuntu-smoke.txt) | A=0.60，B=0.60，C=0.00 | 原始结果分别为 A、B、C 和 B、A、C | 两次 Top-1 均为 A |
+
+本次确认独立实验可在两个环境中运行，且分数和同分规则符合预期。正式 Vector Store 集成、项目锁定依赖验证和 CI 仍待完成。
 
 正式 Vector Store 模块将在详细设计及编码阶段完成。
 

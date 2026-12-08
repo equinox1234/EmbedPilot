@@ -178,7 +178,7 @@ EmbedPilot Coding Agent 在执行多轮检索、代码分析、工具调用及�
 
 \- https://developers.openai.com/api/docs/guides/prompt-caching
 
-\- ADR-0003：LLM Provider
+- [ADR-0003：LLM Provider](0003-llm-provider.md)
 
 \- ADR-0007：Hybrid Retrieval
 

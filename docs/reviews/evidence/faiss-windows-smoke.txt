@@ -1,0 +1,12 @@
+Windows, Python 3.13.1 (64-bit)
+faiss-cpu 1.11.0, NumPy 2.2.6, packaging 25.0
+IndexFlatIP, float32, L2 normalization, query=(1, 0)
+Insertion order: B, C, A
+FAISS raw: [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+EmbedPilot rule (experiment): [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+Top-1: A
+Insertion order: A, C, B
+FAISS raw: [('B', 0.6), ('A', 0.6), ('C', 0.0)]
+EmbedPilot rule (experiment): [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+Top-1: A
+PASS (Windows offline smoke test; Ubuntu pending)

@@ -50,7 +50,7 @@ Task 16：综合评审进行中。
 
 | Architecture | Pending | HLD |
 
-| Technology Decisions | Pending | ADR-0001～0015 |
+| Technology Decisions | Pending | ADR-0001～ADR-0015。V0.1 精确检索契约参见 [ADR-0016](../adr/0016-document-retrieval-baseline.md) |
 
 | Code Review | Pending | Source code |
 

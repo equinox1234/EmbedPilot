@@ -196,5 +196,5 @@ EmbedPilot 面向软件研发及 Coding Agent 场景，需要同时处理自然�
 
 \- ADR-0005：Embedding 模型选型
 
-\- ADR-0006：向量检索与存储选型
+- [ADR-0006：向量检索与存储选型](0006-vector-store.md)
 

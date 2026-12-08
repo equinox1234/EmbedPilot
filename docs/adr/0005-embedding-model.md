@@ -170,7 +170,7 @@ EmbedPilot RAG Engine 需要将用户查询和文档 Chunk 转换为向量，并
 
 \- https://sbert.net/docs/sentence\_transformer/usage/semantic\_textual\_similarity.html
 
-\- ADR-0003：LLM 接入层技术选型
+- [ADR-0003：LLM 接入层技术选型](0003-llm-provider.md)
 
 \- ADR-0004：文档解析与切片技术选型
 

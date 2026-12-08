@@ -1,0 +1,19 @@
+Ubuntu 26.04 LTS in WSL2
+Looking in links: wheels
+Processing ./wheels/faiss_cpu-1.11.0-cp313-cp313-manylinux_2_28_x86_64.whl (from -r requirements.txt (line 1))
+Processing ./wheels/numpy-2.2.6-cp313-cp313-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (from -r requirements.txt (line 2))
+Processing ./wheels/packaging-25.0-py3-none-any.whl (from -r requirements.txt (line 3))
+Installing collected packages: packaging, numpy, faiss-cpu
+Successfully installed faiss-cpu-1.11.0 numpy-2.2.6 packaging-25.0
+Linux, Python 3.13.1 (64-bit)
+faiss-cpu 1.11.0, NumPy 2.2.6, packaging 25.0
+IndexFlatIP, float32, L2 normalization, query=(1, 0)
+Insertion order: B, C, A
+FAISS raw: [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+EmbedPilot rule (experiment): [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+Top-1: A
+Insertion order: A, C, B
+FAISS raw: [('B', 0.6), ('A', 0.6), ('C', 0.0)]
+EmbedPilot rule (experiment): [('A', 0.6), ('B', 0.6), ('C', 0.0)]
+Top-1: A
+PASS (Ubuntu offline smoke test)

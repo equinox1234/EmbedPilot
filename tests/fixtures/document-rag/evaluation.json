@@ -1,0 +1,24 @@
+{
+  "version": "modbus-demo-pdf-v1",
+  "corpus_digest": "22b4001f54c48afa911a10ce54941ff70856de24d7cf0eae1024f0dfd30ced73",
+  "chunking_profile": [
+    512,
+    64
+  ],
+  "queries": [
+    {
+      "id": "baud-rate",
+      "text": "What is the baud rate?",
+      "relevant_chunk_ids": [
+        "f5b031c2fe09897484a1c159499dcfcdd26e6b27335d3f432cf971f1856a4e0b"
+      ]
+    },
+    {
+      "id": "device-label",
+      "text": "What should I record before beginning the test?",
+      "relevant_chunk_ids": [
+        "08dc5102f08e5751a71238b27df9366e562207ad5c07a09160adaf1f425b36ae"
+      ]
+    }
+  ]
+}
