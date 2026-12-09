@@ -1,0 +1,2 @@
+# PDF offsets and corpus hashes depend on the exact committed bytes.
+*.pdf -text
