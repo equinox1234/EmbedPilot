@@ -79,3 +79,38 @@ embedpilot code-search --corpus tests/fixtures/code-rag --query "9600" --mode ve
 Keep the JSON outside the corpus. Builds refuse to overwrite an existing path. The second command scans code to check the function snapshot and builds the in-memory FAISS index from the saved vectors, skipping function embedding. A stale index requires rebuilding to a new output path. Vector, hybrid and rerank modes accept the saved index. The JSON is a local cache and should stay outside version control.
 
 Code search trace events record mode, Top-K, opaque candidate IDs, rank, score and duration on stderr. Source text and queries are excluded from trace events. See the [V0.2 requirements and acceptance record](docs/reviews/evidence/v0.2-offline-acceptance.md).
+
+## V0.3: read-only offline agent
+
+```powershell
+uv sync --locked
+embedpilot agent --corpus tests/fixtures/code-rag --log tests/fixtures/agent-demo.txt --question "查找写了 9600 的函数和故障日志" --question "刚才它在哪里？"
+embedpilot agent-eval --corpus tests/fixtures/code-rag --docs tests/fixtures/document-rag/markdown --log tests/fixtures/agent-demo.txt --dataset tests/fixtures/agent-evaluation.json
+```
+
+The agent routes to document QA, C source search or local log inspection. Each command accepts up to eight questions, carries a short task summary between turns, and shows citations and planned tool calls. The version uses an offline rule planner and a UTF-8 byte budget for context. Repair requests receive a read-only response. See [V0.3 acceptance](docs/reviews/evidence/v0.3-offline-acceptance.md).
+
+### Compare the LangGraph runtime
+
+```powershell
+uv sync --locked --extra graph
+embedpilot agent-eval --runtime langgraph --corpus tests/fixtures/code-rag --docs tests/fixtures/document-rag/markdown --log tests/fixtures/agent-demo.txt --dataset tests/fixtures/agent-evaluation.json
+```
+
+The optional LangGraph runtime shares the offline planner, registered tools and task memory with the default handwritten runtime. The graph runs in process without a checkpointer. LangSmith remote tracing is disabled. Run the command with `--runtime handwritten` to compare.
+
+### Try model-based routing with one public question
+
+With `OPENAI_API_KEY` set in the environment, explicitly pass `--openai-model` with a model that supports Structured Outputs. The command sends one question and routing instructions to OpenAI with `store: false`, a 128-token output cap and no automatic retry. Documents, source files, logs and tool results stay local. EmbedPilot turns the returned route into a fixed read-only tool plan, uses the original question as the query and formats the answer from local citations.
+
+```powershell
+embedpilot agent --openai-model '<supported-model>' --corpus tests/fixtures/code-rag --question 'Which function sets the default baud rate?'
+```
+
+Choose a public question because its text is sent to the selected provider. The example makes one potentially billable request. By default, `agent` and `agent-eval` run offline. The online paths have simulated coverage. DashScope passed three live public examples covering code, PDF and logs. See [online routing evidence](docs/reviews/evidence/v0.3-online-routing.md).
+
+For the configured DashScope DeepSeek endpoint, set `DASHSCOPE_API_KEY` in your terminal and use `--maas`. Verify `dashscope.aliyuncs.com` against your workspace console before using a key. This mode sends the question to its Chat Completions endpoint with model `deepseek-v4.1-flash-1017`.
+
+```powershell
+embedpilot agent --maas --corpus tests/fixtures/code-rag --question 'Which function sets the default baud rate?'
+```

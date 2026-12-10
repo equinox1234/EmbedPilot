@@ -18,7 +18,7 @@ class Tracer:
         self._stack: list[str] = []
 
     @contextmanager
-    def span(self, operation: str, *, retrieval: dict | None = None) -> Iterator[None]:
+    def span(self, operation: str, *, retrieval: dict | None = None, agent: dict | None = None) -> Iterator[None]:
         parent = self._stack[-1] if self._stack else None
         span_id = uuid4().hex
         started = monotonic()
@@ -50,4 +50,6 @@ class Tracer:
             }
             if retrieval is not None:
                 event["retrieval"] = retrieval
+            if agent is not None:
+                event["agent"] = agent
             print(json.dumps(event), file=self._sink)

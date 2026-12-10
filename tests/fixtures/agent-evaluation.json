@@ -1,0 +1,11 @@
+{
+  "version": "offline-agent-v1",
+  "cases": [
+    {"id": "source", "question": "哪个函数写了 9600？", "expected_tools": ["code-search"]},
+    {"id": "logs", "question": "检查日志里的故障", "expected_tools": ["log-inspect"]},
+    {"id": "combined", "question": "查找函数和相关日志", "expected_tools": ["code-search", "log-inspect"]},
+    {"id": "document", "question": "文档里记录的波特率是多少？", "expected_tools": ["document-ask"]},
+    {"id": "greeting", "question": "你好", "expected_tools": []},
+    {"id": "repair", "question": "修改函数实现", "expected_tools": []}
+  ]
+}

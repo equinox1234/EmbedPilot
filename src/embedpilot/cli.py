@@ -50,6 +50,18 @@ def _parser() -> argparse.ArgumentParser:
     code_calls.add_argument("--function", help="Show calls from this function only")
     code_index = commands.add_parser("code-index", help="Save C function embeddings")
     code_index.add_argument("--output", required=True, type=Path)
+    agent = commands.add_parser("agent", help="Find local evidence with a read-only agent")
+    agent.add_argument("--question", required=True, action="append", help="Repeat for a follow-up")
+    online = agent.add_mutually_exclusive_group()
+    online.add_argument("--openai-model", help="Send one public question to OpenAI for routing")
+    online.add_argument("--maas", action="store_true", help="Route one public question using the configured DeepSeek endpoint")
+    agent_eval = commands.add_parser("agent-eval", help="Evaluate offline tool selection and arguments")
+    agent_eval.add_argument("--dataset", type=Path, required=True)
+    for command in (agent, agent_eval):
+        command.add_argument("--log", type=Path, help="Authorized local UTF-8 log")
+        command.add_argument("--docs", type=Path, help="Authorized document directory")
+        command.add_argument("--runtime", choices=("handwritten", "langgraph"), default="handwritten")
+        command.add_argument("--corpus", type=Path, help="Authorized directory of C files")
     for command in (symbols, code_search, code_eval, code_calls, code_index):
         command.add_argument("--corpus", required=True, type=Path, help="Authorized directory of C files")
     return parser
@@ -97,6 +109,100 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "symbols":
                 functions = _scan_c_functions(args.corpus, budget, tracer)
                 result = {"functions": [asdict(function) for function in functions], "trace_id": tracer.trace_id}
+            elif args.command in {"agent", "agent-eval"}:
+                from embedpilot.agent import TaskMemory, run_agent
+                from embedpilot.agent_evaluation import evaluate_agent
+                from embedpilot.agent_tools import ToolRegistry, ToolSpec
+                from embedpilot.tool_worker import run_local_worker
+                from embedpilot.code_search import CodeVectorIndex, search_function_reranked
+
+                # Resolve the C function list only if the read-only tool is selected.
+                functions = None
+                vector_index = None
+
+                def search_code(question: str, _timeout: float) -> list[dict]:
+                    nonlocal functions, vector_index
+                    if args.corpus is None:
+                        raise RagError("agent_corpus_required", 2)
+                    if functions is None:
+                        functions = _scan_c_functions(args.corpus, budget, tracer)
+                        vector_index = CodeVectorIndex(functions, budget, tracer)
+                    return [
+                        {
+                            "kind": "code", "name": hit.function.name, "path": hit.function.path,
+                            "start_line": hit.function.start_line, "end_line": hit.function.end_line,
+                            "excerpt": hit.function.text[:640],
+                            "excerpt_truncated": len(hit.function.text) > 640,
+                        }
+                        for hit in search_function_reranked(
+                            question, functions, 1, budget, tracer, vector_index=vector_index
+                        )
+                    ]
+
+                def log_tool(_question: str, timeout: float) -> list[dict]:
+                    if args.log is None:
+                        raise RagError("agent_log_required", 2)
+                    with tracer.span("isolated_log_tool"):
+                        return run_local_worker(
+                            (sys.executable, "-I", "-m", "embedpilot.log_worker"),
+                            {"path": str(args.log)},
+                            timeout,
+                        )
+
+                document_snapshot = None
+                document_model = FakeEmbedding()
+                document_store = FaissVectorStore()
+
+                def document_tool(question: str, _timeout: float) -> list[dict]:
+                    nonlocal document_snapshot
+                    if args.docs is None:
+                        raise RagError("agent_documents_required", 2)
+                    if document_snapshot is None:
+                        document_snapshot = ingest(args.docs, document_model, document_store, budget, tracer)
+                    result = answer_question(
+                        question, document_snapshot, document_model, FakeLLM(), document_store,
+                        settings.top_k, budget, tracer,
+                    )
+                    return [
+                        {
+                            "kind": "document", "answer": result.answer, "path": cite.source.source_path,
+                            "page": cite.source.page, "excerpt": cite.excerpt[:640],
+                            "excerpt_truncated": len(cite.excerpt) > 640,
+                        }
+                        for cite in result.citations
+                    ]
+
+                tools = ToolRegistry()
+                tools.register("code-search", ToolSpec(search_code))
+                tools.register("log-inspect", ToolSpec(log_tool))
+                tools.register("document-ask", ToolSpec(document_tool))
+                if args.command == "agent-eval":
+                    result = evaluate_agent(args.dataset, tools, budget, tracer, runtime=args.runtime)
+                else:
+                    if len(args.question) > 8:
+                        raise RagError("agent_turn_budget", 2)
+                    planner = None
+                    if args.openai_model is not None or args.maas:
+                        from embedpilot.adapters.openai_planner import MaaSPlanner, OpenAIPlanner
+
+                        if len(args.question) != 1:
+                            raise RagError("online_agent_single_question", 2)
+                        available = {
+                            name for name, source in (
+                                ("code-search", args.corpus), ("log-inspect", args.log),
+                                ("document-ask", args.docs),
+                            ) if source is not None
+                        }
+                        planner = (
+                            MaaSPlanner("deepseek-v4.1-flash-1017", available, budget) if args.maas
+                            else OpenAIPlanner(args.openai_model, available, budget)
+                        )
+                    memory = TaskMemory()
+                    turns = []
+                    for question in args.question:
+                        validate_question(question, settings)
+                        turns.append(run_agent(question, tools, budget, tracer, memory, planner, runtime=args.runtime))
+                    result = turns[-1] if len(turns) == 1 else {"turns": turns, "trace_id": tracer.trace_id}
             elif args.command == "code-calls":
                 from embedpilot.code_calls import find_code_calls
 

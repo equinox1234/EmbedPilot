@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "embedpilot"
-version = "0.2.0"
+version = "0.3.0"
 description = "An enterprise-oriented Coding Agent platform"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 dependencies = ["faiss-cpu==1.11.0", "numpy==2.2.6", "pypdf>=7.0,<8", "tree-sitter==0.25.2", "tree-sitter-c==0.24.1"]
+
+[project.optional-dependencies]
+graph = ["langgraph==1.2.25"]
 
 [project.scripts]
 embedpilot = "embedpilot.cli:main"
