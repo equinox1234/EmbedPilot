@@ -2,13 +2,29 @@
 
 import json
 import os
+from pathlib import Path
+import signal
 import subprocess
-from tempfile import TemporaryFile
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from embedpilot.errors import RagError
 
 
 _MAX_RESPONSE_BYTES = 64 * 1024
+
+
+def _run_in_process_group(command, source, response, timeout, env):
+    with source.open("rb") as request, subprocess.Popen(
+        command, stdin=request, stdout=response, stderr=subprocess.DEVNULL,
+        env=env, start_new_session=True,
+    ) as process:
+        try:
+            return process.wait(timeout=timeout)
+        finally:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
 
 def run_local_worker(command: tuple[str, ...], request: dict, timeout: float) -> list[dict]:
@@ -19,17 +35,20 @@ def run_local_worker(command: tuple[str, ...], request: dict, timeout: float) ->
         if key.upper() in {"SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR"}
     }
     try:
-        with TemporaryFile() as source, TemporaryFile() as response:
-            source.write(json.dumps(request).encode("ascii"))
-            source.seek(0)
-            subprocess.run(
-                command, stdin=source, stdout=response, stderr=subprocess.DEVNULL,
-                timeout=timeout, env=env, check=True,
-            )
+        with TemporaryDirectory() as directory, TemporaryFile() as response:
+            source = Path(directory) / "request.json"
+            source.write_text(json.dumps(request), encoding="ascii")
+            if os.name == "nt":
+                from embedpilot.windows_worker import run_in_job
+
+                code = run_in_job(command, source, response, timeout, env)
+            else:
+                code = _run_in_process_group(command, source, response, timeout, env)
+            if code != 0:
+                raise subprocess.CalledProcessError(code, command)
             response.seek(0)
             raw = response.read(_MAX_RESPONSE_BYTES + 1)
     except subprocess.TimeoutExpired:
-        # subprocess.run has killed the timed-out child and waited for it.
         raise TimeoutError from None
     except (OSError, subprocess.CalledProcessError):
         raise RagError("agent_worker_failed", 4) from None

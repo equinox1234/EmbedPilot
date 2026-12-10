@@ -2,6 +2,7 @@ from dataclasses import replace
 from io import StringIO
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -48,3 +49,41 @@ def test_bad_worker_payload_is_reported_without_echoing_worker_content():
     command = (sys.executable, "-I", "-c", 'print("private-canary")')
     with pytest.raises(RagError, match="^agent_invalid_worker_response$"):
         run_local_worker(command, {}, 3)
+
+
+@pytest.mark.parametrize("blocked", [True, False])
+def test_worker_children_stop_when_worker_finishes(tmp_path, blocked):
+    marker = tmp_path / "heartbeat"
+    command = (
+        sys.executable, "-I", "-c", """
+import subprocess, sys, time
+from pathlib import Path
+
+heartbeat = """
+        + repr("""
+import sys,time
+with open(sys.argv[1], 'wb', buffering=0) as marker:
+    for _ in range(600):
+        marker.write(b'.')
+        time.sleep(0.05)
+""")
+        + """
+subprocess.Popen((sys.executable, '-I', '-c', heartbeat, sys.argv[1]))
+while not Path(sys.argv[1]).exists():
+    time.sleep(0.02)
+if sys.argv[2] == 'True':
+    time.sleep(60)
+print('{"results": []}')
+""",
+        str(marker), str(blocked),
+    )
+    if blocked:
+        with pytest.raises(TimeoutError):
+            run_local_worker(command, {}, 3)
+    else:
+        assert run_local_worker(command, {}, 3) == []
+    assert marker.stat().st_size > 0
+    time.sleep(0.15)
+    final_size = marker.stat().st_size
+    time.sleep(0.3)
+    assert marker.stat().st_size == final_size
