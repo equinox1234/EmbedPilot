@@ -1,0 +1,20 @@
+{
+  "version": "serial-config-v1",
+  "cases": [
+    {
+      "id": "setting",
+      "query": "默认波特率在哪里设置？",
+      "expected": [{"path": "serial_config.c", "name": "default_baud_rate_impl", "start_line": 4}]
+    },
+    {
+      "id": "read-api",
+      "query": "Which public function reads the default baud rate?",
+      "expected": [{"path": "serial_config.c", "name": "default_baud_rate", "start_line": 8}]
+    },
+    {
+      "id": "literal",
+      "query": "9600",
+      "expected": [{"path": "serial_config.c", "name": "default_baud_rate_impl", "start_line": 4}]
+    }
+  ]
+}

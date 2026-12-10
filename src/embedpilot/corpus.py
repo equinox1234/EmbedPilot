@@ -10,7 +10,7 @@ from embedpilot.domain import DocumentSource
 from embedpilot.errors import RagError
 
 
-_SUPPORTED = {".md", ".txt", ".pdf"}
+_SUPPORTED = frozenset({".md", ".txt", ".pdf"})
 
 
 def _check_path(path: Path) -> os.stat_result:
@@ -56,7 +56,14 @@ def read_snapshot(path: Path, maximum: int) -> bytes:
     return data
 
 
-def read_corpus(root: Path, settings: Settings, budget: Budget, max_file_bytes: int) -> Iterator[DocumentSource]:
+def read_corpus(
+    root: Path,
+    settings: Settings,
+    budget: Budget,
+    max_file_bytes: int,
+    *,
+    suffixes: frozenset[str] = _SUPPORTED,
+) -> Iterator[DocumentSource]:
     try:
         root = Path(os.path.abspath(root))
         if root.drive.startswith(chr(92) * 2):
@@ -83,7 +90,7 @@ def read_corpus(root: Path, settings: Settings, budget: Budget, max_file_bytes: 
                     info = _check_path(path)
                     if stat.S_ISDIR(info.st_mode):
                         pending.append(path)
-                    elif stat.S_ISREG(info.st_mode) and path.suffix.lower() in _SUPPORTED:
+                    elif stat.S_ISREG(info.st_mode) and path.suffix.lower() in suffixes:
                         files.append(path)
                         if len(files) > settings.max_files:
                             raise RagError("corpus_file_limit", 3)

@@ -1,4 +1,4 @@
-"""An in-process exact cosine index for the bounded V0.1 corpus."""
+"""In-process exact cosine indexing for bounded local corpora."""
 
 from dataclasses import dataclass
 from math import hypot, isfinite
@@ -32,6 +32,20 @@ def _unit_vector(vector: Vector, dimension: int) -> tuple[float, ...]:
     return tuple(value / norm for value in scaled)
 
 
+def build_cosine_index(vectors: tuple[Vector, ...], dimension: int) -> faiss.IndexFlatIP:
+    matrix = np.asarray([_unit_vector(vector, dimension) for vector in vectors], dtype=np.float32)
+    index = faiss.IndexFlatIP(dimension)
+    index.add(matrix)
+    return index
+
+
+def cosine_neighbors(index: faiss.IndexFlatIP, query: Vector) -> list[tuple[int, float]]:
+    # Return the whole bounded index so callers can resolve ties before Top-K.
+    normalized = np.asarray([_unit_vector(query, index.d)], dtype=np.float32)
+    scores, positions = index.search(normalized, index.ntotal)
+    return [(int(position), float(score)) for score, position in zip(scores[0], positions[0], strict=True)]
+
+
 class FaissVectorStore:
     def build(
         self,
@@ -46,9 +60,7 @@ class FaissVectorStore:
             raise RagError("invalid_index_contents", 3)
         if len({chunk.chunk_id for chunk in chunks}) != len(chunks):
             raise RagError("duplicate_chunk_id", 3)
-        matrix = np.asarray([_unit_vector(v, profile.dimension) for v in vectors], dtype=np.float32)
-        index = faiss.IndexFlatIP(profile.dimension)
-        index.add(matrix)
+        index = build_cosine_index(vectors, profile.dimension)
         return IndexSnapshot(corpus_digest, profile, chunking_profile, chunks, index)
 
     def search(
@@ -58,12 +70,9 @@ class FaissVectorStore:
             raise RagError("invalid_top_k", 2)
         if snapshot.profile != profile:
             raise RagError("embedding_profile_mismatch", 3)
-        normalized = np.asarray([_unit_vector(vector, profile.dimension)], dtype=np.float32)
-        # Score the whole bounded index so ties at the cutoff can be ordered by ID.
-        scores, indices = snapshot._index.search(normalized, len(snapshot.chunks))
         hits = [
-            Hit(snapshot.chunks[int(index)], float(score))
-            for score, index in zip(scores[0], indices[0], strict=True)
+            Hit(snapshot.chunks[position], score)
+            for position, score in cosine_neighbors(snapshot._index, vector)
         ]
         hits.sort(key=lambda hit: (-hit.score, hit.chunk.chunk_id))
         return tuple(hits[:k])

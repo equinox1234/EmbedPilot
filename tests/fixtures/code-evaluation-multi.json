@@ -1,0 +1,50 @@
+{
+  "version": "embedded-helpers-multi-v1",
+  "cases": [
+    {
+      "id": "serial-default",
+      "query": "默认串口波特率在哪里设置？",
+      "expected": [{"path": "serial.c", "name": "serial_default_baud", "start_line": 2}]
+    },
+    {
+      "id": "serial-validation",
+      "query": "Where is the 115200 baud rate allowed?",
+      "expected": [{"path": "serial.c", "name": "serial_validate_baud", "start_line": 6}]
+    },
+    {
+      "id": "serial-current",
+      "query": "Which function reads the currently configured baud rate?",
+      "expected": [{"path": "serial.c", "name": "serial_current_baud", "start_line": 10}]
+    },
+    {
+      "id": "frame-minimum",
+      "query": "Find frame_minimum_payload",
+      "expected": [{"path": "frame.c", "name": "frame_minimum_payload", "start_line": 2}]
+    },
+    {
+      "id": "frame-upper-bound",
+      "query": "Which function checks whether the payload exceeds 252?",
+      "expected": [{"path": "frame.c", "name": "frame_payload_fits", "start_line": 6}]
+    },
+    {
+      "id": "frame-length",
+      "query": "Where is the payload size computed by subtracting the two-byte frame header?",
+      "expected": [{"path": "frame.c", "name": "frame_payload_length", "start_line": 10}]
+    },
+    {
+      "id": "retry-default",
+      "query": "Which function defines the default number of retry attempts?",
+      "expected": [{"path": "retry.c", "name": "retry_default_attempts", "start_line": 2}]
+    },
+    {
+      "id": "retry-guard",
+      "query": "Where are the used attempts compared against the retry budget?",
+      "expected": [{"path": "retry.c", "name": "retry_can_retry", "start_line": 6}]
+    },
+    {
+      "id": "retry-backoff",
+      "query": "Which function computes the retry delay in milliseconds?",
+      "expected": [{"path": "retry.c", "name": "retry_delay_ms", "start_line": 10}]
+    }
+  ]
+}
