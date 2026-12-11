@@ -43,6 +43,10 @@ def _parser() -> argparse.ArgumentParser:
     repair_premerge.add_argument("--evidence", type=Path, required=True)
     repair_premerge.add_argument("--patch", type=Path, required=True)
     repair_premerge.add_argument("--approval", type=Path, required=True)
+    repair_verify = commands.add_parser("repair-verify", help="Run the fixed repair sample in isolated Linux")
+    repair_verify.add_argument("--toolchain", type=Path, required=True)
+    repair_verify.add_argument("--evidence-out", type=Path, required=True)
+    repair_verify.add_argument("--candidate", choices=("fixed", "regression"), default="fixed")
     evaluation = commands.add_parser("eval", help="Measure recall on a fixed local dataset")
     evaluation.add_argument("--dataset", required=True, type=Path)
     for command in (ask, evaluation):
@@ -133,6 +137,12 @@ def main(argv: list[str] | None = None) -> int:
 
                 with tracer.span("repair_premerge"):
                     result = {**check_premerge(args.evidence, args.patch, args.approval), "trace_id": tracer.trace_id}
+            elif args.command == "repair-verify":
+                from embedpilot.repair_verify import verify_repair
+
+                with tracer.span("repair_verify"):
+                    review = verify_repair(args.toolchain, args.evidence_out, args.candidate)
+                    result = {**review, "trace_id": tracer.trace_id}
             elif args.command == "symbols":
                 functions = _scan_c_functions(args.corpus, budget, tracer)
                 result = {"functions": [asdict(function) for function in functions], "trace_id": tracer.trace_id}
