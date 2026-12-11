@@ -13,10 +13,14 @@ _PATCHES = {"fixed": "candidate.patch", "regression": "regression.patch"}
 
 
 def verify_repair(toolchain: Path, evidence_out: Path, candidate: str) -> dict:
-    if sys.platform != "linux":
-        raise RagError("repair_verify_linux_required", 2)
     fixture = (Path.cwd() / "tests/fixtures/controlled-repair").resolve()
     patch = fixture / _PATCHES[candidate]
+    return verify_candidate(toolchain, evidence_out, fixture, patch)
+
+
+def verify_candidate(toolchain: Path, evidence_out: Path, fixture: Path, patch: Path) -> dict:
+    if sys.platform != "linux":
+        raise RagError("repair_verify_linux_required", 2)
     if not patch.is_file() or not (toolchain / "usr/bin/tcc").is_file():
         raise RagError("repair_verify_input_missing", 2)
     if evidence_out.exists() or not evidence_out.parent.is_dir():

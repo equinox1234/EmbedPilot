@@ -43,10 +43,26 @@ def _parser() -> argparse.ArgumentParser:
     repair_premerge.add_argument("--evidence", type=Path, required=True)
     repair_premerge.add_argument("--patch", type=Path, required=True)
     repair_premerge.add_argument("--approval", type=Path, required=True)
+    repair_premerge.add_argument("--signature", type=Path)
+    repair_premerge.add_argument("--allowed-signers", type=Path)
+    repair_premerge.add_argument("--principal")
     repair_verify = commands.add_parser("repair-verify", help="Run the fixed repair sample in isolated Linux")
     repair_verify.add_argument("--toolchain", type=Path, required=True)
     repair_verify.add_argument("--evidence-out", type=Path, required=True)
     repair_verify.add_argument("--candidate", choices=("fixed", "regression"), default="fixed")
+    repair_run = commands.add_parser("repair-run", help="Generate and verify a repair for a pinned C task")
+    repair_run.add_argument("--task", required=True, type=Path)
+    repair_run.add_argument("--repo", required=True, type=Path)
+    repair_run.add_argument("--toolchain", required=True, type=Path)
+    repair_run.add_argument("--output", required=True, type=Path)
+    repair_run.add_argument("--attempts", type=int, default=2, choices=range(1, 5))
+    repair_eval = commands.add_parser("repair-eval", help="Compare one attempt with bounded repair feedback")
+    repair_eval.add_argument("--task", type=Path, action="append", required=True)
+    repair_eval.add_argument("--repo", type=Path, required=True)
+    repair_eval.add_argument("--toolchain", type=Path, required=True)
+    repair_eval.add_argument("--output", type=Path, required=True)
+    repair_import = commands.add_parser("repair-import", help="Inspect metadata from a SWE-bench JSONL export")
+    repair_import.add_argument("--dataset", type=Path, required=True)
     evaluation = commands.add_parser("eval", help="Measure recall on a fixed local dataset")
     evaluation.add_argument("--dataset", required=True, type=Path)
     for command in (ask, evaluation):
@@ -134,15 +150,34 @@ def main(argv: list[str] | None = None) -> int:
                     result = {**approval, "trace_id": tracer.trace_id}
             elif args.command == "repair-premerge":
                 from embedpilot.repair_review import check_premerge
+                from embedpilot.repair_signature import ApprovalSignature
 
                 with tracer.span("repair_premerge"):
-                    result = {**check_premerge(args.evidence, args.patch, args.approval), "trace_id": tracer.trace_id}
+                    fields = (args.signature, args.allowed_signers, args.principal)
+                    if any(value is not None for value in fields) and None in fields:
+                        raise RagError("repair_signature_arguments_required", 2)
+                    signature = ApprovalSignature(*fields) if args.signature is not None else None
+                    decision = check_premerge(args.evidence, args.patch, args.approval, signature)
+                    result = {**decision, "trace_id": tracer.trace_id}
             elif args.command == "repair-verify":
                 from embedpilot.repair_verify import verify_repair
 
                 with tracer.span("repair_verify"):
                     review = verify_repair(args.toolchain, args.evidence_out, args.candidate)
                     result = {**review, "trace_id": tracer.trace_id}
+            elif args.command == "repair-run":
+                from embedpilot.repair_task import run_repair
+
+                result = run_repair(args.task, args.repo, args.toolchain, args.output, args.attempts, tracer)
+            elif args.command == "repair-eval":
+                from embedpilot.repair_evaluation import evaluate_repairs
+
+                result = evaluate_repairs(args.task, args.repo, args.toolchain, args.output, tracer)
+            elif args.command == "repair-import":
+                from embedpilot.repair_evaluation import import_swebench
+
+                with tracer.span("repair_import"):
+                    result = {"cases": import_swebench(args.dataset), "trace_id": tracer.trace_id}
             elif args.command == "symbols":
                 functions = _scan_c_functions(args.corpus, budget, tracer)
                 result = {"functions": [asdict(function) for function in functions], "trace_id": tracer.trace_id}

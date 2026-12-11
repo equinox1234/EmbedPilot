@@ -19,6 +19,9 @@ timeout --kill-after=2s 30s bwrap \
     --setenv PATH /usr/bin --setenv LC_ALL C \
     --setenv HOST_NET_NS "$(readlink /proc/self/ns/net)" \
     /usr/bin/sh -eu -c '
+        ulimit -t 8
+        ulimit -f 1024
+        ulimit -v 262144
         test "$(readlink /proc/self/ns/net)" != "$HOST_NET_NS"
         test ! -e /mnt/c
         test ! -e /home

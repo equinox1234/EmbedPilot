@@ -7,6 +7,7 @@ import re
 
 from embedpilot.corpus import read_snapshot
 from embedpilot.errors import RagError
+from embedpilot.repair_signature import ApprovalSignature
 
 
 _CHECKS = {"build", "default", "explicit"}
@@ -29,11 +30,14 @@ def review_repair(path: Path, patch: Path | None = None) -> dict:
         evidence = json.loads(read_snapshot(path, 4096))
     except (OSError, ValueError, RecursionError):
         raise RagError("invalid_repair_evidence", 2) from None
-    if not isinstance(evidence, dict) or evidence.keys() not in (
-        {"baseline", "candidate"}, {"baseline", "candidate", "patch_sha256"},
-    ):
+    if not isinstance(evidence, dict) or not {"baseline", "candidate"} <= evidence.keys() <= {
+        "baseline", "candidate", "patch_sha256", "task",
+    }:
         raise RagError("invalid_repair_evidence", 2)
     digest = _verify_patch(evidence, patch)
+    context = evidence.get("task")
+    if "task" in evidence and (digest is None or not _valid_task_context(context)):
+        raise RagError("invalid_repair_evidence", 2)
     baseline, candidate = evidence["baseline"], evidence["candidate"]
     _validate_run(baseline)
     _validate_run(candidate)
@@ -54,10 +58,27 @@ def review_repair(path: Path, patch: Path | None = None) -> dict:
         status, reason = "validation_failed", "regression_detected"
     else:
         status, reason = "review_pending", "checks_passed"
-    return {
+    result = {
         "status": status, "reason": reason, "patch_sha256": digest,
         "checks": {"baseline": baseline, "candidate": candidate},
     }
+    if context is not None:
+        result["task"] = context
+    return result
+
+
+def _valid_task_context(context) -> bool:
+    match context:
+        case {
+            "task_id": str(task_id), "base_sha": str(base),
+            "checker_sha256": str(checker), **extra,
+        }:
+            return (
+                not extra and re.fullmatch(r"[a-z0-9-]{1,48}", task_id) is not None
+                and re.fullmatch(r"[0-9a-f]{40}", base) is not None
+                and re.fullmatch(r"[0-9a-f]{64}", checker) is not None
+            )
+    return False
 
 
 def _verify_patch(evidence: dict, patch: Path | None) -> str | None:
@@ -87,16 +108,22 @@ def approve_repair(path: Path, patch: Path, confirmed_digest: str) -> dict:
         raise RagError("repair_not_ready_for_approval", 2)
     if review["patch_sha256"] != confirmed_digest:
         raise RagError("repair_approval_digest_mismatch", 2)
-    return {
+    result = {
         "status": "approved",
         "patch_sha256": confirmed_digest,
         "checks": review["checks"],
     }
+    if "task" in review:
+        result["task"] = review["task"]
+    return result
 
 
-def check_premerge(evidence: Path, patch: Path, approval_path: Path) -> dict:
+def check_premerge(
+    evidence: Path, patch: Path, approval_path: Path, signature: ApprovalSignature | None = None,
+) -> dict:
     try:
-        approval = json.loads(read_snapshot(approval_path, 4096))
+        raw = read_snapshot(approval_path, 4096)
+        approval = json.loads(raw)
     except (OSError, ValueError, RecursionError):
         raise RagError("invalid_repair_approval", 2) from None
 
@@ -104,19 +131,25 @@ def check_premerge(evidence: Path, patch: Path, approval_path: Path) -> dict:
         case {
             "status": "approved", "patch_sha256": str(digest),
             "checks": dict(checks), "trace_id": str(approval_trace_id), **extra,
-        } if not extra and re.fullmatch(r"[0-9a-f]{32}", approval_trace_id):
+        } if extra.keys() <= {"task"} and re.fullmatch(r"[0-9a-f]{32}", approval_trace_id):
             pass
         case _:
             raise RagError("invalid_repair_approval", 2)
 
     expected = approve_repair(evidence, patch, digest)
+    if extra.get("task") != expected.get("task") or ("task" in extra) != ("task" in expected):
+        raise RagError("repair_approval_task_mismatch", 2)
     # Compare JSON values strictly so booleans cannot stand in for integer exit codes.
     if checks != expected["checks"] or any(
         type(code) is not int for run in checks.values() for code in run.values()
     ):
         raise RagError("repair_approval_checks_mismatch", 2)
-    return {
+    result = {
         "status": "premerge_passed",
         "patch_sha256": digest,
         "approval_trace_id": approval_trace_id,
     }
+    if signature is not None:
+        signature.verify(raw)
+        result["approval_signature"] = "verified"
+    return result
