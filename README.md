@@ -114,3 +114,7 @@ For the configured DashScope DeepSeek endpoint, set `DASHSCOPE_API_KEY` in your 
 ```powershell
 embedpilot agent --maas --corpus tests/fixtures/code-rag --question 'Which function sets the default baud rate?'
 ```
+
+## Contributing
+
+Create a branch for each change and open a pull request targeting `main`. Wait for both required GitHub Actions jobs, `Tests (windows-latest)` and `Tests (ubuntu-latest)`, to pass before merging. The solo-maintainer workflow requires zero approving reviews.
