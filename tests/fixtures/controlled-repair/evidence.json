@@ -1,0 +1,12 @@
+{
+  "baseline": {
+    "explicit": 0,
+    "default": 1,
+    "build": 0
+  },
+  "candidate": {
+    "explicit": 0,
+    "default": 0,
+    "build": 0
+  }
+}

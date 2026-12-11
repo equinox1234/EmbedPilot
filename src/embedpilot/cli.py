@@ -32,6 +32,17 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     ask = commands.add_parser("ask", help="Answer from a local corpus")
     ask.add_argument("--question", required=True)
+    repair_review = commands.add_parser("repair-review", help="Assess fixed repair test results")
+    repair_review.add_argument("--evidence", type=Path, required=True)
+    repair_review.add_argument("--patch", type=Path, help="Verify the candidate against the tested patch digest")
+    repair_approve = commands.add_parser("repair-approve", help="Record human approval of a tested patch")
+    repair_approve.add_argument("--evidence", type=Path, required=True)
+    repair_approve.add_argument("--patch", type=Path, required=True)
+    repair_approve.add_argument("--confirm-sha256", required=True, help="Digest from the reviewed result")
+    repair_premerge = commands.add_parser("repair-premerge", help="Check approved repair inputs before merging")
+    repair_premerge.add_argument("--evidence", type=Path, required=True)
+    repair_premerge.add_argument("--patch", type=Path, required=True)
+    repair_premerge.add_argument("--approval", type=Path, required=True)
     evaluation = commands.add_parser("eval", help="Measure recall on a fixed local dataset")
     evaluation.add_argument("--dataset", required=True, type=Path)
     for command in (ask, evaluation):
@@ -106,7 +117,23 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with tracer.span("command"):
             args = _parser().parse_args(argv)
-            if args.command == "symbols":
+            if args.command == "repair-review":
+                from embedpilot.repair_review import review_repair
+
+                with tracer.span("repair_review"):
+                    result = {**review_repair(args.evidence, args.patch), "trace_id": tracer.trace_id}
+            elif args.command == "repair-approve":
+                from embedpilot.repair_review import approve_repair
+
+                with tracer.span("repair_approve"):
+                    approval = approve_repair(args.evidence, args.patch, args.confirm_sha256)
+                    result = {**approval, "trace_id": tracer.trace_id}
+            elif args.command == "repair-premerge":
+                from embedpilot.repair_review import check_premerge
+
+                with tracer.span("repair_premerge"):
+                    result = {**check_premerge(args.evidence, args.patch, args.approval), "trace_id": tracer.trace_id}
+            elif args.command == "symbols":
                 functions = _scan_c_functions(args.corpus, budget, tracer)
                 result = {"functions": [asdict(function) for function in functions], "trace_id": tracer.trace_id}
             elif args.command in {"agent", "agent-eval"}:
