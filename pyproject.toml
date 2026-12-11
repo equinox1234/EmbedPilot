@@ -25,6 +25,9 @@ dev = [
 where = ["src"]
 namespaces = false
 
+[tool.setuptools.package-data]
+embedpilot = ["_repair_isolated.sh"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
