@@ -1,0 +1,7 @@
+{
+  "task_id": "retry-default-increase",
+  "description": "The default retry count is too low. Preserve explicitly configured values.",
+  "base_sha": "c5cc13a996ae2029c36e00f0f9a3510e9593ff14",
+  "profile": "retry-limit",
+  "direction_hint": "increase"
+}
