@@ -1,0 +1,1 @@
+{"patch_sha256": "91b82a9c17692e4e1bb94f35cc623585a7073e8961b3e85c95b4b726f7967cd1", "task": {"task_id": "retry-default", "base_sha": "c5cc13a996ae2029c36e00f0f9a3510e9593ff14", "checker_sha256": "4e073430220a21074e689fe4b9b5f398e56e65f5c833c3da6ec4941064e25be6"}, "baseline": {"build": 0, "default": 1, "explicit": 0}, "candidate": {"build": 0, "default": 0, "explicit": 0}}
