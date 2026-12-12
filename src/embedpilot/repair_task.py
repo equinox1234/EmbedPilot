@@ -66,6 +66,15 @@ def _save_report(output: Path, report: dict) -> None:
     pending.replace(output / "report.json")
 
 
+def retry_patch(original: str, changed: str) -> bytes:
+    if not _SOURCE.fullmatch(original) or not _SOURCE.fullmatch(changed) or original == changed:
+        raise RagError("repair_profile_source_denied", 2)
+    return "".join(unified_diff(
+        original.splitlines(keepends=True), changed.splitlines(keepends=True),
+        fromfile="a/retry.c", tofile="b/retry.c",
+    )).encode("ascii")
+
+
 def run_repair(
     manifest: Path, repo: Path, toolchain: Path, output: Path, attempts: int, tracer: Tracer,
 ) -> dict:
@@ -112,12 +121,8 @@ def run_repair(
         for number, candidate in enumerate(proposals[:attempts], 1):
             with tracer.span("repair_candidate"):
                 modified = original[:found.start(1)] + str(candidate) + original[found.end(1):]
-                diff = "".join(unified_diff(
-                    original.splitlines(keepends=True), modified.splitlines(keepends=True),
-                    fromfile="a/retry.c", tofile="b/retry.c",
-                ))
                 patch = output / f"candidate-{number}.patch"
-                patch.write_bytes(diff.encode("ascii"))
+                patch.write_bytes(retry_patch(original, modified))
                 evidence = output / f"evidence-{number}.json"
                 entry = {"number": number, "proposed_default": candidate, "patch": patch.name}
                 report["attempts"].append(entry)

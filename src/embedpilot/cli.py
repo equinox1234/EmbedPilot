@@ -63,6 +63,10 @@ def _parser() -> argparse.ArgumentParser:
     repair_eval.add_argument("--output", type=Path, required=True)
     repair_import = commands.add_parser("repair-import", help="Inspect metadata from a SWE-bench JSONL export")
     repair_import.add_argument("--dataset", type=Path, required=True)
+    repair_public = commands.add_parser("repair-public", help="Verify the pinned libmodbus timeout case")
+    repair_public.add_argument("--source", type=Path, required=True)
+    repair_public.add_argument("--toolchain", type=Path, required=True)
+    repair_public.add_argument("--output", type=Path, required=True)
     evaluation = commands.add_parser("eval", help="Measure recall on a fixed local dataset")
     evaluation.add_argument("--dataset", required=True, type=Path)
     for command in (ask, evaluation):
@@ -178,6 +182,11 @@ def main(argv: list[str] | None = None) -> int:
 
                 with tracer.span("repair_import"):
                     result = {"cases": import_swebench(args.dataset), "trace_id": tracer.trace_id}
+            elif args.command == "repair-public":
+                from embedpilot.repair_public import run_public_case
+
+                with tracer.span("repair_public"):
+                    result = {**run_public_case(args.source, args.toolchain, args.output), "trace_id": tracer.trace_id}
             elif args.command == "symbols":
                 functions = _scan_c_functions(args.corpus, budget, tracer)
                 result = {"functions": [asdict(function) for function in functions], "trace_id": tracer.trace_id}
