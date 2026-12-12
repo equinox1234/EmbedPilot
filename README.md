@@ -121,4 +121,4 @@ Run the trusted C repair workflow in Ubuntu or WSL. Start with the fixed retry-l
 
 ## Contributing
 
-Create a branch for each change and open a pull request targeting `main`. Wait for both required GitHub Actions jobs, `Tests (windows-latest)` and `Tests (ubuntu-latest)`, to pass before merging. The solo-maintainer workflow requires zero approving reviews.
+Create a branch for each change and open a pull request targeting `main`. Wait for both required GitHub Actions jobs, `Tests (windows-latest)` and `Tests (ubuntu-latest)`, to pass before merging. The solo-maintainer workflow requires zero approving reviews. Run the Protected repair approval workflow from main with the pull request number, then wait for its required status. Regular changes pass the applicability check. Controlled repair submissions require a signed owner approval.
