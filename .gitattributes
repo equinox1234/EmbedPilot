@@ -1,2 +1,5 @@
 # PDF offsets and corpus hashes depend on the exact committed bytes.
 *.pdf -text
+
+# These files are signed or hashed before commit.
+.embedpilot/repair/** -text

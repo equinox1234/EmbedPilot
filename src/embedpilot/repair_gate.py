@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
-from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from embedpilot.errors import RagError
@@ -34,6 +33,7 @@ class NoRedirects(HTTPRedirectHandler):
 class GitHub:
     def __init__(self, token: str):
         self.opener = build_opener(NoRedirects())
+        self.trees = {}
         self.headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {token}",
@@ -52,8 +52,20 @@ class GitHub:
     def blob(self, repository: str, path: str, revision: str) -> bytes:
         if not _REPO.fullmatch(repository) or not _SHA.fullmatch(revision):
             raise ValueError("Invalid GitHub object identity")
-        result = self.request(f"repos/{repository}/contents/{quote(path)}?ref={revision}")
-        if result["type"] != "file" or result["encoding"] != "base64" or result["size"] > 65536:
+        identity = (repository, revision)
+        if identity not in self.trees:
+            tree_sha = self.request(f"repos/{repository}/git/commits/{revision}")["tree"]["sha"]
+            if not _SHA.fullmatch(tree_sha):
+                raise ValueError("Invalid GitHub tree identity")
+            tree = self.request(f"repos/{repository}/git/trees/{tree_sha}?recursive=1")
+            if tree["truncated"]:
+                raise ValueError("Incomplete GitHub tree")
+            self.trees[identity] = {entry["path"]: entry for entry in tree["tree"]}
+        entry = self.trees[identity][path]
+        if entry["type"] != "blob" or entry["mode"] != "100644" or not _SHA.fullmatch(entry["sha"]):
+            raise ValueError("Invalid repair artifact type")
+        result = self.request(f"repos/{repository}/git/blobs/{entry['sha']}")
+        if result["encoding"] != "base64" or result["size"] > 65536:
             raise ValueError("Invalid repair artifact")
         return base64.b64decode(result["content"].replace("\n", ""), validate=True)
 

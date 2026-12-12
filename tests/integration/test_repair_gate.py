@@ -90,3 +90,16 @@ def test_ordinary_pr_does_not_require_a_repair_signature():
     github = GitHubFixture()
     github.files = [{"filename": "README.md", "status": "modified"}]
     assert not gate.check_submission(github, REPO, 1, REPO, HEAD, "docs/update", BASE)
+
+
+def test_git_blob_reader_rejects_symlinks(monkeypatch):
+    github = gate.GitHub("test-token")
+    responses = iter([
+        {"tree": {"sha": "a" * 40}},
+        {"truncated": False, "tree": [
+            {"path": gate.TARGET, "type": "blob", "mode": "120000", "sha": "b" * 40},
+        ]},
+    ])
+    monkeypatch.setattr(github, "request", lambda path: next(responses))
+    with pytest.raises(ValueError, match="Invalid repair artifact type"):
+        github.blob(REPO, gate.TARGET, HEAD)
