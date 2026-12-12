@@ -26,7 +26,7 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-embedpilot = ["_repair_isolated.sh"]
+embedpilot = ["_repair_isolated.sh", "_libmodbus_checker.c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
