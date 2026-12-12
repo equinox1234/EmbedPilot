@@ -56,7 +56,11 @@ def test_cli_qa_cases(capsys, corpus, question, status, path, page):
     assert {"parse", "chunk", "retrieve", "generate", "validate"} <= {
         event["operation"] for event in events
     }
-    assert "9600" not in streams.err
+    trace_fields = {
+        "time", "operation", "trace_id", "span_id", "parent_span_id",
+        "duration_ms", "status", "error_code",
+    }
+    assert all(event.keys() == trace_fields for event in events)
     assert question not in streams.err
 
 

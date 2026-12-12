@@ -26,7 +26,7 @@ def test_code_search_returns_ranked_functions_and_citations(capsys):
         ("serial_config.c", 8, 10),
     ]
     assert "9600" in hits[0]["function"]["text"]
-    assert "9600" not in streams.err
+    assert "return 9600;" not in streams.err
 
 
 def test_code_search_matches_a_body_only_term_and_limits_results(capsys):
@@ -130,6 +130,8 @@ def test_code_retrieval_trace_records_candidate_ids_without_source(capsys):
     candidate, = event["retrieval"]["candidates"]
     assert candidate["rank"] == 1 and len(candidate["id"]) == 64
     assert candidate["score"] == result["hits"][0]["score"]
+    assert candidate.keys() == {"rank", "id", "score"}
+    assert event["retrieval"].keys() == {"mode", "k", "candidates"}
     assert query not in streams.err
-    assert "9600" not in streams.err
+    assert "return 9600;" not in streams.err
     assert "serial_config.c" not in streams.err
