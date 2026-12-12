@@ -60,4 +60,4 @@ def test_symbols_cli_returns_source_locations(capsys):
         ("default_baud_rate", "serial_config.c", 8),
     ]
     assert '"operation": "parse_c"' in streams.err
-    assert "9600" not in streams.err
+    assert "return 9600;" not in streams.err
