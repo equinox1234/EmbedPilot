@@ -137,16 +137,25 @@ def check_submission(
 def main() -> int:
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     repository = os.environ["GITHUB_REPOSITORY"]
-    pr = event["pull_request"]
+    if not _REPO.fullmatch(repository):
+        raise ValueError("Invalid repository identity")
+    github = GitHub(os.environ["GITHUB_TOKEN"])
+    if "pull_request" in event:
+        number = event["number"]
+        pr = event["pull_request"]
+    else:
+        raw_number = str(event["inputs"]["pull_request"])
+        if not re.fullmatch(r"[1-9][0-9]{0,8}", raw_number):
+            raise ValueError("Invalid pull request number")
+        number = int(raw_number)
+        pr = github.request(f"repos/{repository}/pulls/{number}")
     head = pr["head"]["sha"]
     base = pr["base"]["sha"]
-    number = event["number"]
     if (
-        not _REPO.fullmatch(repository) or not _SHA.fullmatch(head) or not _SHA.fullmatch(base)
+        not _SHA.fullmatch(head) or not _SHA.fullmatch(base)
         or type(number) is not int or number < 1 or pr["base"]["ref"] != "main"
     ):
         raise ValueError("Invalid protected pull request event")
-    github = GitHub(os.environ["GITHUB_TOKEN"])
     pr_path = f"repos/{repository}/pulls/{number}"
     if github.request(pr_path)["head"]["sha"] != head:
         return 0
